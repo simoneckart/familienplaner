@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Familie">
+<title>Familienplaner</title>
+<style>
+:root{--bg:#12313b;--ink:#f6f2e7;--mute:#a3bcc3;--sun:#f4c64f;--ok:#74d4a3;--warn:#ff8f6b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Avenir Next",-apple-system,"Helvetica Neue",Arial,sans-serif;font-size:2.5vmin;overflow:hidden}
+body.sleep{background:#000}
+body.sleep #app,body.sleep #hinweis{visibility:hidden}
+#app{height:100%;display:grid;grid-template-columns:1.15fr 1fr;transition:opacity .6s}
+#links{padding:4vmin 4vmin 3vmin;display:flex;flex-direction:column}
+#rechts{padding:4vmin;background:rgba(255,255,255,.07);overflow:hidden}
+h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
+#uhr{font-size:15vmin;font-weight:200;line-height:1;letter-spacing:-.02em}
+#datum{font-size:3vmin;color:var(--mute);margin:1vmin 0 3vmin}
+#wetter{display:flex;align-items:center;gap:2.4vmin;margin-bottom:3vmin}
+#wicon{font-size:11vmin;line-height:1}
+#temp{font-size:11vmin;font-weight:300;line-height:1}
+#winfo{font-size:2.5vmin;color:var(--mute);line-height:1.4}
+#winfo b{display:block;color:var(--ink);font-size:3vmin;font-weight:600}
+#kleidung{list-style:none;margin:0 0 2vmin;padding:0}
+#kleidung li{font-size:3.6vmin;line-height:1.25;margin-bottom:1.4vmin;display:flex;gap:1.6vmin;align-items:baseline}
+#kleidung li span{width:4.6vmin;text-align:center}
+#tage{margin-top:auto;display:flex;gap:3vmin;color:var(--mute);font-size:2.3vmin;border-top:1px solid rgba(255,255,255,.15);padding-top:2vmin}
+#tage div{flex:1}
+#tage b{display:block;color:var(--ink);font-size:2.6vmin}
+.tag{font-weight:700;color:var(--ink);margin:1.8vmin 0 .8vmin;font-size:2.5vmin}
+.termin{display:flex;gap:2vmin;font-size:2.9vmin;margin-bottom:.9vmin;line-height:1.25}
+.zeit{width:11vmin;flex:none;color:var(--sun)}
+.leer{color:var(--mute);font-size:2.4vmin;line-height:1.4}
+#termine{min-height:30vmin;max-height:52vh;overflow:hidden;margin-bottom:3vmin}
+#preis{display:flex;align-items:baseline;gap:2vmin;margin-bottom:.6vmin}
+#preis b{font-size:7.5vmin;font-weight:300}
+.pille{padding:.3vmin 1.4vmin;border-radius:3vmin;font-size:2.2vmin;font-weight:700;color:#12313b}
+.p-ok{background:var(--ok)}.p-mid{background:var(--sun)}.p-warn{background:var(--warn)}
+#pinfo{color:var(--mute);font-size:2.2vmin;margin-bottom:1.6vmin;line-height:1.35}
+#bars{display:flex;gap:.5vmin;height:20vmin;align-items:stretch}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.bar{width:100%;border-radius:.6vmin .6vmin 0 0}
+.b-ok{background:var(--ok)}.b-mid{background:var(--sun)}.b-warn{background:var(--warn)}
+.col.jetzt .bar{outline:.3vmin solid var(--ink)}
+.lab{height:2.6vmin;font-size:1.8vmin;color:var(--mute);margin-top:.5vmin;white-space:nowrap}
+#start{position:fixed;left:0;top:0;right:0;bottom:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:5}
+#startbtn{font:inherit;font-size:4vmin;padding:3vmin 6vmin;border:0;border-radius:2vmin;background:var(--sun);color:#12313b;font-weight:700}
+#hinweis{position:fixed;left:2vmin;bottom:1vmin;font-size:1.8vmin;color:var(--mute)}
+#cam{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+@media (orientation:portrait){
+ html,body{overflow:auto}
+ #app{grid-template-columns:1fr;height:auto;min-height:100%}
+ #uhr{font-size:18vmin}
+ #termine{max-height:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+ <section id="links">
+  <div id="uhr">00:00</div>
+  <div id="datum"></div>
+  <div id="wetter"><span id="wicon"></span><span id="temp">–</span>
+   <div id="winfo"><b id="wtext">Wetter wird geladen</b><span id="wheute"></span></div></div>
+  <h2 id="khead">Heute anziehen</h2>
+  <ul id="kleidung"></ul>
+  <div id="tage"></div>
+ </section>
+ <section id="rechts">
+  <h2>Termine</h2>
+  <div id="termine"><p class="leer">Termine werden geladen</p></div>
+  <h2>Strompreis</h2>
+  <div id="strom"><p class="leer">Preise werden geladen</p></div>
+ </section>
+</div>
+<div id="start"><button id="startbtn">Antippen zum Starten</button></div>
+<div id="hinweis"></div>
+<video id="cam" playsinline muted></video>
+
+<script>
+(function () {
+  // ===== Einstellungen =====
+  var CONFIG = {
+    lat: 47.94, lon: 11.43,       // Wolfratshausen
+    kalenderUrl: '',              // Apps-Script-Adresse (oder per #k=... in der Seitenadresse)
+    ruheNachSekunden: 120,        // so lange ohne Bewegung, dann wird der Bildschirm dunkel
+    bewegungProzent: 4,           // kleiner = empfindlicher
+    kamera: true                  // false = Bildschirm immer an
+  };
+  var m = location.hash.match(/^#k=(.+)$/);
+  if (m) CONFIG.kalenderUrl = decodeURIComponent(m[1]);
+
+  function el(i) { return document.getElementById(i); }
+  function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function hinweis(t) { el('hinweis').textContent = t; }
+
+  // ===== Uhr =====
+  function uhr() {
+    var d = new Date();
+    el('uhr').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    el('datum').textContent = d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  // ===== Wetter =====
+  function wmo(c) {
+    if (c === 0) return ['☀️', 'Klar'];
+    if (c <= 2) return ['🌤️', 'Heiter'];
+    if (c === 3) return ['☁️', 'Bedeckt'];
+    if (c <= 48) return ['🌫️', 'Nebel'];
+    if (c <= 57) return ['🌦️', 'Nieselregen'];
+    if (c <= 67) return ['🌧️', 'Regen'];
+    if (c <= 77) return ['🌨️', 'Schnee'];
+    if (c <= 82) return ['🌦️', 'Regenschauer'];
+    if (c <= 86) return ['🌨️', 'Schneeschauer'];
+    return ['⛈️', 'Gewitter'];
+  }
+
+  function kleidung(ref, hi, lo, regen, wind, code) {
+    var l = [];
+    if (ref <= -5) l.push(['🧥', 'Dicke Winterjacke, Thermowäsche'], ['🧣', 'Mütze, Schal, Handschuhe'], ['🥾', 'Warme, gefütterte Stiefel']);
+    else if (ref <= 2) l.push(['🧥', 'Winterjacke'], ['🧣', 'Mütze, Schal, Handschuhe'], ['🥾', 'Warme Schuhe']);
+    else if (ref <= 8) l.push(['🧥', 'Warme Jacke'], ['🧣', 'Mütze und Schal'], ['👟', 'Geschlossene Schuhe']);
+    else if (ref <= 14) l.push(['🧥', 'Übergangsjacke und Pullover'], ['👟', 'Geschlossene Schuhe']);
+    else if (ref <= 19) l.push(['👕', 'Langarmshirt oder dünner Pullover'], ['🧥', 'Leichte Jacke mitnehmen']);
+    else if (ref <= 24) l.push(['👕', 'T-Shirt, dünne Jacke für den Abend']);
+    else l.push(['🩳', 'Luftig: T-Shirt und kurze Hose'], ['🧴', 'Sonnencreme und Wasser']);
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) l.push(['❄️', 'Schnee: wasserdichte Schuhe']);
+    else if (regen >= 50) l.push(['☔', 'Regenjacke und Gummistiefel']);
+    else if (regen >= 30) l.push(['🌂', 'Schirm einpacken']);
+    if (wind >= 35) l.push(['💨', 'Windfeste Jacke']);
+    if (hi - lo >= 10) l.push(['🧅', 'In Schichten anziehen: morgens kälter, mittags wärmer']);
+    return l;
+  }
+
+  function zeigeWetter(d) {
+    var c = d.current, t = d.daily, w = wmo(c.weather_code);
+    var spaet = new Date().getHours() >= 18, i = spaet ? 1 : 0;
+    el('wicon').textContent = w[0];
+    el('temp').textContent = Math.round(c.temperature_2m) + '°';
+    el('wtext').textContent = w[1] + ', gefühlt ' + Math.round(c.apparent_temperature) + '°';
+    el('wheute').textContent = 'Wind ' + Math.round(c.wind_speed_10m) + ' km/h, heute ' + Math.round(t.temperature_2m_min[0]) + '° bis ' + Math.round(t.temperature_2m_max[0]) + '°, Regen ' + (t.precipitation_probability_max[0] || 0) + ' %';
+    var hi = t.temperature_2m_max[i], lo = t.temperature_2m_min[i];
+    var ref = spaet ? lo + (hi - lo) * 0.3 : c.apparent_temperature;
+    el('khead').textContent = spaet ? 'Morgen anziehen' : 'Heute anziehen';
+    var ul = el('kleidung'); ul.innerHTML = '';
+    kleidung(ref, hi, lo, t.precipitation_probability_max[i] || 0, c.wind_speed_10m, t.weather_code[i]).forEach(function (x) {
+      var li = h('li'); li.appendChild(h('span', '', x[0])); li.appendChild(h('div', '', x[1])); ul.appendChild(li);
+    });
+    var tg = el('tage'); tg.innerHTML = '';
+    for (var k = 1; k < 4 && k < t.time.length; k++) {
+      var dv = h('div'), n = new Date(t.time[k]);
+      dv.appendChild(h('b', '', n.toLocaleDateString('de-DE', { weekday: 'long' })));
+      dv.appendChild(h('span', '', wmo(t.weather_code[k])[0] + ' ' + Math.round(t.temperature_2m_min[k]) + '° bis ' + Math.round(t.temperature_2m_max[k]) + '°, Regen ' + (t.precipitation_probability_max[k] || 0) + ' %'));
+      tg.appendChild(dv);
+    }
+  }
+
+  function holeWetter() {
+    var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + CONFIG.lat + '&longitude=' + CONFIG.lon +
+      '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=Europe%2FBerlin&forecast_days=4';
+    fetch(u).then(function (r) { return r.json(); }).then(zeigeWetter).catch(function () {
+      el('wtext').textContent = 'Wetter nicht erreichbar';
+    });
+  }
+
+  // ===== Termine =====
+  function tagLabel(d) {
+    var h0 = new Date(); h0.setHours(0, 0, 0, 0);
+    var diff = Math.round((d - h0) / 86400000);
+    if (diff <= 0) return 'Heute';
+    if (diff === 1) return 'Morgen';
+    return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'numeric' });
+  }
+
+  function zeigeTermine(list) {
+    var box = el('termine'); box.innerHTML = '';
+    var jetzt = new Date(), heute0 = new Date().setHours(0, 0, 0, 0), n = 0, last = '';
+    list.forEach(function (t) {
+      var s = new Date(t.start), e = new Date(t.end);
+      if (e <= jetzt || n >= 9) return;
+      var d0 = new Date(Math.max(s.getTime(), heute0)); d0.setHours(0, 0, 0, 0);
+      var lab = tagLabel(d0);
+      if (lab !== last) { box.appendChild(h('div', 'tag', lab)); last = lab; }
+      var row = h('div', 'termin');
+      row.appendChild(h('span', 'zeit', t.allDay ? 'ganztägig' : pad(s.getHours()) + ':' + pad(s.getMinutes())));
+      row.appendChild(h('span', 'titel', t.title));
+      box.appendChild(row); n++;
+    });
+    if (!n) box.appendChild(h('p', 'leer', 'Keine Termine in den nächsten 14 Tagen.'));
+  }
+
+  function holeTermine() {
+    var box = el('termine');
+    if (!CONFIG.kalenderUrl) {
+      box.innerHTML = ''; box.appendChild(h('p', 'leer', 'Noch kein Kalender verbunden. Die Apps-Script-Adresse fehlt.')); return;
+    }
+    fetch(CONFIG.kalenderUrl).then(function (r) { return r.json(); }).then(zeigeTermine).catch(function () {
+      box.innerHTML = ''; box.appendChild(h('p', 'leer', 'Kalender nicht erreichbar. Neuer Versuch in 5 Minuten.'));
+    });
+  }
+
+  // ===== Strompreis (Börse, Deutschland) =====
+  function ct(p) { return (Math.round(p) / 10).toFixed(1).replace('.', ','); }
+
+  function zeigeStrom(raw) {
+    var jetzt = Date.now() / 1000, st = {};
+    raw.forEach(function (x) { var k = Math.floor(x.s / 3600) * 3600; (st[k] = st[k] || []).push(x.p); });
+    var arr = Object.keys(st).map(Number).sort(function (a, b) { return a - b; })
+      .filter(function (k) { return k + 3600 > jetzt; }).slice(0, 24)
+      .map(function (k) { var a = st[k]; return { s: k, p: a.reduce(function (x, y) { return x + y; }, 0) / a.length }; });
+    if (!arr.length) throw 0;
+    var ps = arr.map(function (x) { return x.p; }), mn = Math.min.apply(null, ps), mx = Math.max.apply(null, ps);
+    var sorted = ps.slice().sort(function (a, b) { return a - b; });
+    var lowT = sorted[Math.floor(sorted.length / 3)], highT = sorted[Math.floor(sorted.length * 2 / 3)];
+    function klasse(p) { return p <= lowT ? 'ok' : (p >= highT ? 'warn' : 'mid'); }
+    var cheap = arr[ps.indexOf(mn)], now = arr[0], kl = klasse(now.p);
+    var box = el('strom'); box.innerHTML = '';
+    var row = h('div'); row.id = 'preis';
+    row.appendChild(h('b', '', ct(now.p) + ' ct/kWh'));
+    row.appendChild(h('span', 'pille p-' + kl, kl === 'ok' ? 'günstig' : (kl === 'warn' ? 'teuer' : 'normal')));
+    box.appendChild(row);
+    var ch = new Date(cheap.s * 1000).getHours();
+    box.appendChild(h('div', '', '')).id = 'pinfo';
+    el('pinfo').textContent = (cheap === now ? 'Jetzt ist die günstigste Stunde der nächsten 24 Stunden.' : 'Günstigste Stunde: ' + ch + ' Uhr mit ' + ct(mn) + ' ct/kWh.') + ' Börsenpreis Deutschland, ohne Steuern und Netzentgelte.';
+    var bars = h('div'); bars.id = 'bars';
+    arr.forEach(function (x, i) {
+      var c = h('div', 'col' + (i === 0 ? ' jetzt' : '')), b = h('div', 'bar b-' + klasse(x.p));
+      b.style.height = (12 + 88 * (x.p - mn) / ((mx - mn) || 1)) + '%';
+      c.appendChild(b);
+      c.appendChild(h('div', 'lab', i % 6 === 0 ? new Date(x.s * 1000).getHours() + '' : ''));
+      bars.appendChild(c);
+    });
+    box.appendChild(bars);
+  }
+
+  function holeStrom() {
+    fetch('https://api.awattar.de/v1/marketdata').then(function (r) { return r.json(); })
+      .then(function (d) { return d.data.map(function (x) { return { s: x.start_timestamp / 1000, p: x.marketprice }; }); })
+      .catch(function () {
+        return fetch('https://api.energy-charts.info/price?bzn=DE-LU').then(function (r) { return r.json(); })
+          .then(function (d) { return d.unix_seconds.map(function (s, i) { return { s: s, p: d.price[i] }; }); });
+      })
+      .then(zeigeStrom)
+      .catch(function () {
+        var box = el('strom'); box.innerHTML = ''; box.appendChild(h('p', 'leer', 'Strompreis nicht erreichbar. Neuer Versuch in 10 Minuten.'));
+      });
+  }
+
+  // ===== Bewegung über die Frontkamera =====
+  var schlaeft = false, letzteBewegung = Date.now(), ignoriereBis = 0, vor = null, kameraAktiv = false;
+  var cv = document.createElement('canvas'); cv.width = 40; cv.height = 30;
+  var cx = cv.getContext('2d');
+
+  function wecken() {
+    letzteBewegung = Date.now();
+    if (schlaeft) {
+      schlaeft = false; document.body.classList.remove('sleep');
+      ignoriereBis = Date.now() + 1500; vor = null;
+    }
+  }
+  function einschlafen() {
+    schlaeft = true; document.body.classList.add('sleep');
+    ignoriereBis = Date.now() + 1500; vor = null;
+  }
+  function pruefeBewegung() {
+    var v = el('cam');
+    if (v.readyState < 2) return;
+    cx.drawImage(v, 0, 0, 40, 30);
+    var px = cx.getImageData(0, 0, 40, 30).data, g = new Array(1200), n = 0;
+    for (var i = 0; i < 1200; i++) {
+      g[i] = (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 3;
+      if (vor && Math.abs(g[i] - vor[i]) > 25) n++;
+    }
+    vor = g;
+    if (Date.now() > ignoriereBis && n >= CONFIG.bewegungProzent / 100 * 1200) wecken();
+  }
+  function starteKamera() {
+    el('start').style.display = 'none';
+    if (!CONFIG.kamera || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      hinweis('Dauerbetrieb ohne Kamera'); return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 320, height: 240 }, audio: false })
+      .then(function (st) {
+        var v = el('cam'); v.srcObject = st; v.muted = true; v.play();
+        kameraAktiv = true; letzteBewegung = Date.now();
+        setInterval(pruefeBewegung, 400);
+      })
+      .catch(function () { hinweis('Keine Kamerafreigabe, Dauerbetrieb'); });
+  }
+
+  el('startbtn').addEventListener('click', function (e) { e.stopPropagation(); starteKamera(); });
+  document.body.addEventListener('click', wecken);
+  setInterval(function () {
+    if (kameraAktiv && !schlaeft && Date.now() - letzteBewegung > CONFIG.ruheNachSekunden * 1000) einschlafen();
+  }, 1000);
+
+  // ===== Start =====
+  uhr(); setInterval(uhr, 1000);
+  holeWetter(); setInterval(holeWetter, 15 * 60 * 1000);
+  holeTermine(); setInterval(holeTermine, 5 * 60 * 1000);
+  holeStrom(); setInterval(holeStrom, 10 * 60 * 1000);
+})();
+</script>
+</body>
+</html>
