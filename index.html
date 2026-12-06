@@ -86,12 +86,17 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
   var CONFIG = {
     lat: 47.94, lon: 11.43,       // Wolfratshausen
     kalenderUrl: '',              // Apps-Script-Adresse (oder per #k=... in der Seitenadresse)
+    tibberToken: '',              // Tibber-Token (oder per &t=... in der Seitenadresse), leer = Börsenpreis
     ruheNachSekunden: 120,        // so lange ohne Bewegung, dann wird der Bildschirm dunkel
     bewegungProzent: 4,           // kleiner = empfindlicher
     kamera: true                  // false = Bildschirm immer an
   };
-  var m = location.hash.match(/^#k=(.+)$/);
-  if (m) CONFIG.kalenderUrl = decodeURIComponent(m[1]);
+  location.hash.replace(/^#/, '').split('&').forEach(function (p) {
+    var i = p.indexOf('='); if (i < 0) return;
+    var key = p.slice(0, i), val = decodeURIComponent(p.slice(i + 1));
+    if (key === 'k') CONFIG.kalenderUrl = val;
+    if (key === 't') CONFIG.tibberToken = val;
+  });
 
   function el(i) { return document.getElementById(i); }
   function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
@@ -206,6 +211,7 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
   }
 
   // ===== Strompreis (Börse, Deutschland) =====
+  var quelle = 'boerse';
   function ct(p) { return (Math.round(p) / 10).toFixed(1).replace('.', ','); }
 
   function zeigeStrom(raw) {
@@ -227,7 +233,7 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
     box.appendChild(row);
     var ch = new Date(cheap.s * 1000).getHours();
     box.appendChild(h('div', '', '')).id = 'pinfo';
-    el('pinfo').textContent = (cheap === now ? 'Jetzt ist die günstigste Stunde der nächsten 24 Stunden.' : 'Günstigste Stunde: ' + ch + ' Uhr mit ' + ct(mn) + ' ct/kWh.') + ' Börsenpreis Deutschland, ohne Steuern und Netzentgelte.';
+    el('pinfo').textContent = (cheap === now ? 'Jetzt ist die günstigste Stunde der nächsten 24 Stunden.' : 'Günstigste Stunde: ' + ch + ' Uhr mit ' + ct(mn) + ' ct/kWh.') + (quelle === 'tibber' ? ' Tibber-Preis inklusive Steuern und Gebühren.' : ' Börsenpreis Deutschland, ohne Steuern und Netzentgelte.');
     var bars = h('div'); bars.id = 'bars';
     arr.forEach(function (x, i) {
       var c = h('div', 'col' + (i === 0 ? ' jetzt' : '')), b = h('div', 'bar b-' + klasse(x.p));
@@ -239,17 +245,35 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
     box.appendChild(bars);
   }
 
-  function holeStrom() {
-    fetch('https://api.awattar.de/v1/marketdata').then(function (r) { return r.json(); })
+  function holeBoerse() {
+    return fetch('https://api.awattar.de/v1/marketdata').then(function (r) { return r.json(); })
       .then(function (d) { return d.data.map(function (x) { return { s: x.start_timestamp / 1000, p: x.marketprice }; }); })
       .catch(function () {
         return fetch('https://api.energy-charts.info/price?bzn=DE-LU').then(function (r) { return r.json(); })
           .then(function (d) { return d.unix_seconds.map(function (s, i) { return { s: s, p: d.price[i] }; }); });
-      })
-      .then(zeigeStrom)
-      .catch(function () {
-        var box = el('strom'); box.innerHTML = ''; box.appendChild(h('p', 'leer', 'Strompreis nicht erreichbar. Neuer Versuch in 10 Minuten.'));
       });
+  }
+
+  function holeTibber() {
+    return fetch('https://api.tibber.com/v1-beta/gql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + CONFIG.tibberToken },
+      body: JSON.stringify({ query: '{viewer{homes{currentSubscription{priceInfo{today{total startsAt}tomorrow{total startsAt}}}}}}' })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var pi = null;
+      d.data.viewer.homes.forEach(function (hm) { if (!pi && hm.currentSubscription) pi = hm.currentSubscription.priceInfo; });
+      return pi.today.concat(pi.tomorrow || []).map(function (x) { return { s: Date.parse(x.startsAt) / 1000, p: x.total * 1000 }; });
+    });
+  }
+
+  function holeStrom() {
+    var quellePromise = CONFIG.tibberToken
+      ? holeTibber().then(function (r) { quelle = 'tibber'; return r; })
+          .catch(function () { quelle = 'boerse'; return holeBoerse(); })
+      : holeBoerse().then(function (r) { quelle = 'boerse'; return r; });
+    quellePromise.then(zeigeStrom).catch(function () {
+      var box = el('strom'); box.innerHTML = ''; box.appendChild(h('p', 'leer', 'Strompreis nicht erreichbar. Neuer Versuch in 10 Minuten.'));
+    });
   }
 
   // ===== Bewegung über die Frontkamera =====
