@@ -24,17 +24,21 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
 #temp{font-size:11vmin;font-weight:300;line-height:1}
 #winfo{font-size:2.5vmin;color:var(--mute);line-height:1.4}
 #winfo b{display:block;color:var(--ink);font-size:3vmin;font-weight:600}
-#kleidung{list-style:none;margin:0 0 2vmin;padding:0}
-#kleidung li{font-size:3.6vmin;line-height:1.25;margin-bottom:1.4vmin;display:flex;gap:1.6vmin;align-items:baseline}
-#kleidung li span{width:4.6vmin;text-align:center}
-#tage{margin-top:auto;display:flex;gap:3vmin;color:var(--mute);font-size:2.3vmin;border-top:1px solid rgba(255,255,255,.15);padding-top:2vmin}
-#tage div{flex:1}
-#tage b{display:block;color:var(--ink);font-size:2.6vmin}
+#tage{display:flex;flex-direction:column;gap:2.2vmin;color:var(--mute);font-size:2.8vmin;border-top:1px solid rgba(255,255,255,.15);padding-top:3vmin;margin-top:1vmin}
+#tage div{display:flex;justify-content:space-between;gap:2vmin}
+#tage b{color:var(--ink);font-size:3vmin;font-weight:600}
 .tag{font-weight:700;color:var(--ink);margin:1.8vmin 0 .8vmin;font-size:2.5vmin}
 .termin{display:flex;gap:2vmin;font-size:2.9vmin;margin-bottom:.9vmin;line-height:1.25}
 .zeit{width:11vmin;flex:none;color:var(--sun)}
 .leer{color:var(--mute);font-size:2.4vmin;line-height:1.4}
-#termine{min-height:30vmin;max-height:52vh;overflow:hidden;margin-bottom:3vmin}
+#termine{min-height:22vmin;max-height:38vh;overflow:hidden;margin-bottom:3vmin}
+#solar{display:none;gap:4vmin;margin-bottom:3vmin}
+#solar .sol{flex:1}
+#solar .sl{font-size:2.2vmin;color:var(--mute)}
+#solar .sw{font-size:5.5vmin;font-weight:300;line-height:1.15}
+#solar .st{font-size:2vmin;color:var(--mute)}
+.akku{height:1.2vmin;border-radius:1vmin;background:rgba(255,255,255,.15);overflow:hidden;margin-top:.8vmin}
+.akku div{height:100%;background:var(--ok)}
 #preis{display:flex;align-items:baseline;gap:2vmin;margin-bottom:.6vmin}
 #preis b{font-size:7.5vmin;font-weight:300}
 .pille{padding:.3vmin 1.4vmin;border-radius:3vmin;font-size:2.2vmin;font-weight:700;color:#12313b}
@@ -65,13 +69,12 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
   <div id="datum"></div>
   <div id="wetter"><span id="wicon"></span><span id="temp">–</span>
    <div id="winfo"><b id="wtext">Wetter wird geladen</b><span id="wheute"></span></div></div>
-  <h2 id="khead">Heute anziehen</h2>
-  <ul id="kleidung"></ul>
   <div id="tage"></div>
  </section>
  <section id="rechts">
   <h2>Termine</h2>
   <div id="termine"><p class="leer">Termine werden geladen</p></div>
+  <div id="solar"></div>
   <h2>Strompreis</h2>
   <div id="strom"><p class="leer">Preise werden geladen</p></div>
  </section>
@@ -124,37 +127,12 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
     return ['⛈️', 'Gewitter'];
   }
 
-  function kleidung(ref, hi, lo, regen, wind, code) {
-    var l = [];
-    if (ref <= -5) l.push(['🧥', 'Dicke Winterjacke, Thermowäsche'], ['🧣', 'Mütze, Schal, Handschuhe'], ['🥾', 'Warme, gefütterte Stiefel']);
-    else if (ref <= 2) l.push(['🧥', 'Winterjacke'], ['🧣', 'Mütze, Schal, Handschuhe'], ['🥾', 'Warme Schuhe']);
-    else if (ref <= 8) l.push(['🧥', 'Warme Jacke'], ['🧣', 'Mütze und Schal'], ['👟', 'Geschlossene Schuhe']);
-    else if (ref <= 14) l.push(['🧥', 'Übergangsjacke und Pullover'], ['👟', 'Geschlossene Schuhe']);
-    else if (ref <= 19) l.push(['👕', 'Langarmshirt oder dünner Pullover'], ['🧥', 'Leichte Jacke mitnehmen']);
-    else if (ref <= 24) l.push(['👕', 'T-Shirt, dünne Jacke für den Abend']);
-    else l.push(['🩳', 'Luftig: T-Shirt und kurze Hose'], ['🧴', 'Sonnencreme und Wasser']);
-    if ((code >= 71 && code <= 77) || code === 85 || code === 86) l.push(['❄️', 'Schnee: wasserdichte Schuhe']);
-    else if (regen >= 50) l.push(['☔', 'Regenjacke und Gummistiefel']);
-    else if (regen >= 30) l.push(['🌂', 'Schirm einpacken']);
-    if (wind >= 35) l.push(['💨', 'Windfeste Jacke']);
-    if (hi - lo >= 10) l.push(['🧅', 'In Schichten anziehen: morgens kälter, mittags wärmer']);
-    return l;
-  }
-
   function zeigeWetter(d) {
     var c = d.current, t = d.daily, w = wmo(c.weather_code);
-    var spaet = new Date().getHours() >= 18, i = spaet ? 1 : 0;
     el('wicon').textContent = w[0];
     el('temp').textContent = Math.round(c.temperature_2m) + '°';
     el('wtext').textContent = w[1] + ', gefühlt ' + Math.round(c.apparent_temperature) + '°';
     el('wheute').textContent = 'Wind ' + Math.round(c.wind_speed_10m) + ' km/h, heute ' + Math.round(t.temperature_2m_min[0]) + '° bis ' + Math.round(t.temperature_2m_max[0]) + '°, Regen ' + (t.precipitation_probability_max[0] || 0) + ' %';
-    var hi = t.temperature_2m_max[i], lo = t.temperature_2m_min[i];
-    var ref = spaet ? lo + (hi - lo) * 0.3 : c.apparent_temperature;
-    el('khead').textContent = spaet ? 'Morgen anziehen' : 'Heute anziehen';
-    var ul = el('kleidung'); ul.innerHTML = '';
-    kleidung(ref, hi, lo, t.precipitation_probability_max[i] || 0, c.wind_speed_10m, t.weather_code[i]).forEach(function (x) {
-      var li = h('li'); li.appendChild(h('span', '', x[0])); li.appendChild(h('div', '', x[1])); ul.appendChild(li);
-    });
     var tg = el('tage'); tg.innerHTML = '';
     for (var k = 1; k < 4 && k < t.time.length; k++) {
       var dv = h('div'), n = new Date(t.time[k]);
@@ -186,9 +164,10 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
   function zeigeTermine(list) {
     var box = el('termine'); box.innerHTML = '';
     var jetzt = new Date(), heute0 = new Date().setHours(0, 0, 0, 0), n = 0, last = '';
+    var grenze = new Date(heute0); grenze.setDate(grenze.getDate() + 2);
     list.forEach(function (t) {
       var s = new Date(t.start), e = new Date(t.end);
-      if (e <= jetzt || n >= 9) return;
+      if (e <= jetzt || s >= grenze || n >= 9) return;
       var d0 = new Date(Math.max(s.getTime(), heute0)); d0.setHours(0, 0, 0, 0);
       var lab = tagLabel(d0);
       if (lab !== last) { box.appendChild(h('div', 'tag', lab)); last = lab; }
@@ -197,7 +176,7 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
       row.appendChild(h('span', 'titel', t.title));
       box.appendChild(row); n++;
     });
-    if (!n) box.appendChild(h('p', 'leer', 'Keine Termine in den nächsten 14 Tagen.'));
+    if (!n) box.appendChild(h('p', 'leer', 'Keine Termine für heute und morgen.'));
   }
 
   function holeTermine() {
@@ -208,6 +187,39 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
     fetch(CONFIG.kalenderUrl).then(function (r) { return r.json(); }).then(zeigeTermine).catch(function () {
       box.innerHTML = ''; box.appendChild(h('p', 'leer', 'Kalender nicht erreichbar. Neuer Versuch in 5 Minuten.'));
     });
+  }
+
+  // ===== Solar und Heimspeicher (über das Apps Script) =====
+  function kw(x) { return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
+
+  function zeigeSolar(d) {
+    var box = el('solar');
+    if (!d || d.fehler) { box.style.display = 'none'; return; }
+    var f = d.unit === 'W' ? 1000 : 1;
+    box.innerHTML = '';
+    var a = h('div', 'sol');
+    a.appendChild(h('div', 'sl', 'Solar jetzt'));
+    a.appendChild(h('div', 'sw', kw(d.pv / f) + ' kW'));
+    box.appendChild(a);
+    if (d.speicher && d.speicher.stand != null) {
+      var b = h('div', 'sol'), sp = d.speicher, status = '';
+      if (sp.status === 'Charging') status = 'lädt mit ' + kw(sp.leistung / f) + ' kW';
+      else if (sp.status === 'Discharging') status = 'entlädt mit ' + kw(sp.leistung / f) + ' kW';
+      b.appendChild(h('div', 'sl', 'Speicher'));
+      b.appendChild(h('div', 'sw', Math.round(sp.stand) + ' %'));
+      var bar = h('div', 'akku'), fill = h('div'); fill.style.width = Math.round(sp.stand) + '%';
+      bar.appendChild(fill); b.appendChild(bar);
+      if (status) b.appendChild(h('div', 'st', status));
+      box.appendChild(b);
+    }
+    box.style.display = 'flex';
+  }
+
+  function holeSolar() {
+    if (!CONFIG.kalenderUrl) return;
+    var sep = CONFIG.kalenderUrl.indexOf('?') < 0 ? '?' : '&';
+    fetch(CONFIG.kalenderUrl + sep + 'typ=solar').then(function (r) { return r.json(); }).then(zeigeSolar)
+      .catch(function () { el('solar').style.display = 'none'; });
   }
 
   // ===== Strompreis (Börse, Deutschland) =====
@@ -329,6 +341,7 @@ h2{font-size:2.6vmin;font-weight:700;margin:0 0 1.6vmin;color:var(--sun)}
   holeWetter(); setInterval(holeWetter, 15 * 60 * 1000);
   holeTermine(); setInterval(holeTermine, 5 * 60 * 1000);
   holeStrom(); setInterval(holeStrom, 10 * 60 * 1000);
+  holeSolar(); setInterval(holeSolar, 10 * 60 * 1000);
 })();
 </script>
 </body>
